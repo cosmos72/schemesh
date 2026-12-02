@@ -472,7 +472,8 @@
     ; (debugf "%list-shell-env htable = ~s" htable)
     (sh-env-iterate/direct #t
       (lambda (name val visibility)
-        (when (and (fx>=? (string-length name) prefix-len)
+        (when (and (not (eq? 'delete visibility))
+                   (fx>=? (string-length name) prefix-len)
                    (substring=? name 0 prefix 1 prefix-len))
           (let ((cname (string->charspan* name)))
             (charspan-delete-left! cname prefix-len)
