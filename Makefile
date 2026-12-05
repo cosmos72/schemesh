@@ -99,6 +99,13 @@ LDFLAGS_SO=-shared
 
 VERSION_STR=1.0.3
 
+# Pass the suffix to both the C and Scheme compilers.
+ifneq ($(BUILD_VERSION),)
+  BUILD_VERSION_FLAG = '-DBUILD_VERSION="$(BUILD_VERSION)"'
+endif
+# used in bootstrap/function.ss
+export SCHEMESH_BUILD_VERSION := $(BUILD_VERSION)
+
 ## by default, only compile and install additional programs that do *not* require
 ## external dependencies (libcurl, libsqlite3 ...)
 
@@ -158,7 +165,7 @@ os.o: os/os.c os/os.h os/disk.h os/disk_bsd.h os/disk_linux.h os/disk_macos.h os
 	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DCHEZ_SCHEME_DIR='$(CHEZ_SCHEME_DIR)'
 
 main.o: main.c containers/containers.h eval.h load.h posix/posix.h
-	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)'
+	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)' $(BUILD_VERSION_FLAG)
 
 test.o: test/test.c containers/containers.h eval.h load.h posix/posix.h
 	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)'
@@ -195,7 +202,7 @@ uninstall_schemesh:
 
 # requires asm_embed.o
 main_embed.o: main.c containers/containers.h eval.h load.h posix/posix.h
-	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_STATIC
+	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_STATIC $(BUILD_VERSION_FLAG)
 
 # requires Chez Scheme >= 10.0.0, GNU or CLANG assembler, and GNU ld or CLANG lld
 #   embeds Chez Scheme boot files petite.boot and scheme.boot, plus libschemesh_VERSION.so
