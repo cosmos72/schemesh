@@ -23,6 +23,12 @@
 #include "load.h"
 #include "posix/posix.h"
 
+#ifdef BUILD_VERSION
+#define BUILD_VERSION_SUFFIX "-" BUILD_VERSION
+#else
+#define BUILD_VERSION_SUFFIX ""
+#endif
+
 #define N_OF(array) (sizeof(array) / sizeof((array)[0]))
 
 typedef enum {
@@ -145,7 +151,7 @@ static void usage(const char* name, const int is_script) {
 }
 
 static void display_version(void) {
-  fputs("1.0.3\n", stdout);
+  fputs("1.0.3" BUILD_VERSION_SUFFIX "\n", stdout);
   fflush(stdout);
 }
 

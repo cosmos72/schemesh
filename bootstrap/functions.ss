@@ -29,7 +29,7 @@
       warn-check-failed4 warn-check-failed5 warnf warn-check-failedl)
   (import
     (rnrs)
-    (only (chezscheme) $primitive box-cas! console-error-port eval format gensym import include
+    (only (chezscheme) $primitive box-cas! console-error-port eval format gensym getenv import include
                        interaction-environment make-continuation-condition make-format-condition meta-cond
                        library-exports string->immutable-string top-level-bound? top-level-value unbox void))
 
@@ -303,9 +303,16 @@
     ((new-value) (updater-proc new-value))))
 
 
+;; expand the build version from env at compile time
+(define-syntax build-version
+  (lambda (stx)
+    (datum->syntax #'build-version (or (getenv "SCHEMESH_BUILD_VERSION") ""))))
+
 ;; return Schemesh version string
 (define sh-version
-  (let ((ret (string->immutable-string "Schemesh Version 1.0.3")))
+  (let* ((version (build-version))
+         (suffix (if (string=? version "") "" (string-append ", Build " version)))
+         (ret (string->immutable-string (string-append "Schemesh Version 1.0.3" suffix))))
     (lambda ()
       ret)))
 
