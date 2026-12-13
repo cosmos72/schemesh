@@ -52,6 +52,7 @@ typedef struct {
   char        force_repl;
   char        have_file;
   char        have_string;
+  char        have_version;
   char        is_login_shell;
   char        is_script;
 } cmdline;
@@ -88,6 +89,7 @@ static void handle_scheme_exception(void) {
   longjmp(jmp_env, step);
 }
 
+/** does NOT return, calls exit(0) */
 static void usage(const char* name, const int is_script) {
   if (name == NULL) {
     name = is_script ? "schemesh-script" : "schemesh";
@@ -338,7 +340,7 @@ static void parse_command_line(int argc, const char* argv[], cmdline* cmd) {
       /*consumes all remaining arguments*/
       break;
     } else if (chars_equal(arg, CHARS("-h")) || chars_equal(arg, CHARS("--help"))) {
-      usage(argv[0], cmd->is_script);
+      usage(argv[0], cmd->is_script); /* calls exit(0) */
     } else if (chars_equal(arg, CHARS("-i")) || chars_equal(arg, CHARS("--repl"))) {
       cmd->force_repl = 1;
     } else if (chars_equal(arg, CHARS("-l")) || chars_equal(arg, CHARS("--login"))) {
@@ -353,7 +355,7 @@ static void parse_command_line(int argc, const char* argv[], cmdline* cmd) {
       i++;
     } else if (chars_equal(arg, CHARS("--version"))) {
       /* disable repl unless cmd->force_repl is set */
-      cmd->have_string = 1;
+      cmd->have_version = 1;
       display_version();
     } else {
       unknown_option(argv[0], argi);
@@ -461,6 +463,9 @@ int main(int argc, const char* argv[]) {
   }
   parse_command_line(argc, argv, &cmd);
 
+  if (cmd.have_version && !(cmd.force_repl || cmd.have_file || cmd.have_string)) {
+    return 0;
+  }
   switch (setjmp(jmp_env)) {
     case STEP_NOP: /* first call to setjmp: continue initialization */
       break;
