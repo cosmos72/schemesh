@@ -97,7 +97,11 @@ LDFLAGS_SO=-shared
 # no user-serviceable parts below this line
 ######################################################################################
 
-VERSION_STR=1.0.3
+VERSION_STR:=1.0.3
+
+# used for compiling (sh-version) in bootstrap/function.ss
+# and for compiling display_version() in main.c
+BUILD_HASH:=$(shell git rev-parse --short HEAD)
 
 ## by default, only compile and install additional programs that do *not* require
 ## external dependencies (libcurl, libsqlite3 ...)
@@ -158,7 +162,7 @@ os.o: os/os.c os/os.h os/disk.h os/disk_bsd.h os/disk_linux.h os/disk_macos.h os
 	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DCHEZ_SCHEME_DIR='$(CHEZ_SCHEME_DIR)'
 
 main.o: main.c containers/containers.h eval.h load.h posix/posix.h
-	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)'
+	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)' -DSCHEMESH_BUILD_HASH='$(BUILD_HASH)'
 
 test.o: test/test.c containers/containers.h eval.h load.h posix/posix.h
 	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)'
@@ -174,7 +178,7 @@ schemesh-test: test.o $(OBJS)
 schemesh_so: $(SCHEMESH_SO)
 
 $(SCHEMESH_SO): schemesh-test
-	./schemesh-test
+	env SCHEMESH_BUILD_HASH='$(BUILD_HASH)' ./schemesh-test
 
 clean_schemesh:
 	rm -f schemesh schemesh-embed schemesh-script schemesh-static schemesh-test $(SCHEMESH_SO) libscheme2k_temp.so $(OBJS)
@@ -195,7 +199,7 @@ uninstall_schemesh:
 
 # requires asm_embed.o
 main_embed.o: main.c containers/containers.h eval.h load.h posix/posix.h
-	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_STATIC
+	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_STATIC -DSCHEMESH_BUILD_HASH='$(BUILD_HASH)'
 
 # requires Chez Scheme >= 10.0.0, GNU or CLANG assembler, and GNU ld or CLANG lld
 #   embeds Chez Scheme boot files petite.boot and scheme.boot, plus libschemesh_VERSION.so
@@ -365,7 +369,7 @@ SCHEME2K_SO=libscheme2k_$(VERSION_STR).so
 scheme2k_so: $(SCHEME2K_SO)
 
 $(SCHEME2K_SO): schemesh-test
-	./schemesh-test --compile_scheme2k_so
+	env SCHEMESH_BUILD_HASH='$(BUILD_HASH)' ./schemesh-test --compile_scheme2k_so
 
 clean_scheme2k_so:
 	rm -f $(SCHEME2K_SO) libscheme2k_temp.so

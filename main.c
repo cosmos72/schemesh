@@ -145,7 +145,12 @@ static void usage(const char* name, const int is_script) {
 }
 
 static void display_version(void) {
-  fputs("1.0.3\n", stdout);
+#ifdef SCHEMESH_BUILD_HASH
+#define SCHEMESH_VERSION_SUFFIX "-" STR(SCHEMESH_BUILD_HASH)
+#else
+#define SCHEMESH_VERSION_SUFFIX
+#endif
+  fputs("1.0.3" SCHEMESH_VERSION_SUFFIX "\n", stdout);
   fflush(stdout);
 }
 

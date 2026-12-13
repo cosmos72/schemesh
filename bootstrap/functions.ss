@@ -29,7 +29,7 @@
       warn-check-failed4 warn-check-failed5 warnf warn-check-failedl)
   (import
     (rnrs)
-    (only (chezscheme) $primitive box-cas! console-error-port eval format gensym import include
+    (only (chezscheme) $primitive box-cas! console-error-port eval format gensym getenv import include
                        interaction-environment make-continuation-condition make-format-condition meta-cond
                        library-exports string->immutable-string top-level-bound? top-level-value unbox void))
 
@@ -303,16 +303,27 @@
     ((new-value) (updater-proc new-value))))
 
 
-;; return Schemesh version string
-(define sh-version
-  (let ((ret (string->immutable-string "Schemesh Version 1.0.3")))
-    (lambda ()
-      ret)))
-
-
 ;; boolean parameter: is this process a login shell?
 ;; Added in 1.0.3
 (define sh-login? (sh-make-parameter #f (lambda (flag?) (and flag? #t))))
+
+
+(define-syntax build-version
+  (lambda (stx)
+    (syntax-case stx ()
+      ((k)
+        (let ((version "Schemesh Version 1.0.3")
+              (hash    (getenv "SCHEMESH_BUILD_HASH")))
+          (datum->syntax #'k (if hash (string-append version "-" hash)
+                                      version)))))))
+
+
+;; return Schemesh version string, including git commit hash at build time
+(define sh-version
+  (let ((ret (string->immutable-string (build-version))))
+    (lambda ()
+      ret)))
+
 
 ;; return three values: scheme2k version MAJOR, MINOR and PATCH fixnums
 (define (sh-version-number)
