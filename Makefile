@@ -93,11 +93,9 @@ CFLAGS_SO=-fPIC
 LDFLAGS_SO=-shared
 
 
-######################################################################################
-# no user-serviceable parts below this line
-######################################################################################
-
+# software version
 VERSION_STR:=1.0.3
+
 
 # used for compiling (sh-version) in bootstrap/function.ss
 # and for compiling display_version() in main.c
@@ -106,9 +104,16 @@ ifneq ($(BUILD_HASH),)
   CFLAGS_BUILD_HASH:=-DSCHEMESH_BUILD_HASH='$(BUILD_HASH)'
 endif
 
+# Chez Scheme reproducible builds: optionally override gensym generation seed
+# default seed is hardcoded in test/test/.c
 ifneq ($(GENSYM_SEED),)
   CFLAGS_GENSYM_SEED:=-DSCHEMESH_GENSYM_SEED='$(GENSYM_SEED)'
 endif
+
+######################################################################################
+# no user-serviceable parts below this line
+######################################################################################
+
 
 ## by default, only compile and install additional programs that do *not* require
 ## external dependencies (libcurl, libsqlite3 ...)
