@@ -23,8 +23,8 @@
 #### new features
 * add support for wide characters, such as Chinese-Japanese-Korean (CJK), emoji etc. - closes issue #89 - technically, they are "fullwidth codepoints"
 * add support for bracketed paste and enable it by default - closes issue #99
-* Add OpenBSD support - largely by @dragonmaus
-* Add NetBSD support
+* add OpenBSD support - largely by @dragonmaus
+* add NetBSD support
 * add shell builtin `umask` to display or set the file creation mask - by @xofyarg
 * add parameter `(sh-login?)` that returns `#t` if shell is a login shell
 * add macro `(parameterize*)`
