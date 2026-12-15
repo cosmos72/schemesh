@@ -106,6 +106,10 @@ ifneq ($(BUILD_HASH),)
   CFLAGS_BUILD_HASH:=-DSCHEMESH_BUILD_HASH='$(BUILD_HASH)'
 endif
 
+ifneq ($(GENSYM_SEED),)
+  CFLAGS_GENSYM_SEED:=-DSCHEMESH_GENSYM_SEED='$(GENSYM_SEED)'
+endif
+
 ## by default, only compile and install additional programs that do *not* require
 ## external dependencies (libcurl, libsqlite3 ...)
 
@@ -168,7 +172,7 @@ main.o: main.c containers/containers.h eval.h load.h posix/posix.h
 	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)' $(CFLAGS_BUILD_HASH)
 
 test.o: test/test.c containers/containers.h eval.h load.h posix/posix.h
-	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)'
+	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)' $(CFLAGS_GENSYM_SEED)
 
 schemesh: main.o $(OBJS)
 	$(CC) -o $@ $^ $(LDFLAGS) $(LDFLAGS_EXTRA) -L'$(CHEZ_SCHEME_DIR)' $(LIBS)
