@@ -101,7 +101,10 @@ VERSION_STR:=1.0.3
 
 # used for compiling (sh-version) in bootstrap/function.ss
 # and for compiling display_version() in main.c
-BUILD_HASH:=$(shell git rev-parse --short HEAD)
+BUILD_HASH:=$(shell git rev-parse --short HEAD 2>/dev/null)
+ifneq ($(BUILD_HASH),)
+  CFLAGS_BUILD_HASH:=-DSCHEMESH_BUILD_HASH='$(BUILD_HASH)'
+endif
 
 ## by default, only compile and install additional programs that do *not* require
 ## external dependencies (libcurl, libsqlite3 ...)
@@ -162,7 +165,7 @@ os.o: os/os.c os/os.h os/disk.h os/disk_bsd.h os/disk_linux.h os/disk_macos.h os
 	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DCHEZ_SCHEME_DIR='$(CHEZ_SCHEME_DIR)'
 
 main.o: main.c containers/containers.h eval.h load.h posix/posix.h
-	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)' -DSCHEMESH_BUILD_HASH='$(BUILD_HASH)'
+	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)' $(CFLAGS_BUILD_HASH)
 
 test.o: test/test.c containers/containers.h eval.h load.h posix/posix.h
 	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_DIR='$(SCHEMESH_DIR)'
@@ -199,7 +202,7 @@ uninstall_schemesh:
 
 # requires asm_embed.o
 main_embed.o: main.c containers/containers.h eval.h load.h posix/posix.h
-	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_STATIC -DSCHEMESH_BUILD_HASH='$(BUILD_HASH)'
+	$(CC) -o $@ -c $< $(CFLAGS) -I'$(CHEZ_SCHEME_DIR)' -DSCHEMESH_STATIC $(CFLAGS_BUILD_HASH)
 
 # requires Chez Scheme >= 10.0.0, GNU or CLANG assembler, and GNU ld or CLANG lld
 #   embeds Chez Scheme boot files petite.boot and scheme.boot, plus libschemesh_VERSION.so
