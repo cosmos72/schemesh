@@ -29,6 +29,15 @@
     (for-string ch "\" \x20ac; \xdc80; \xdcff; \""
       (set! ret (cons (char->integer ch) ret)))
     (reverse! ret))                                    (34 32 8364 32 56448 32 56575 32 34)
+
+  ;; #"..." is a bytestring i.e. a bytevector literal. It accepts:
+  ;;   arbitrary Unicode codepoints, which are converted to bytes using UTF-8b
+  ;;   octal escape sequences \NNN with up to three octal digits, representing an arbitrary byte
+  ;;   hexadecimal escape sequences \xN...; in the range #x0 .. #xff, representing an arbitrary byte
+  ;;   hexadecimal escape sequences \uN...; representing a valid Unicode codepoint,
+  ;;     which is converted to bytes using UTF-8b
+  #"ABcd\x0;\x07f;\x0080;\x000000ff; € \u12345;"       #vu8(65 66 99 100 0 127 128 255 32 226 130 172 32 240 146 141 133)
+
   (list #| '\' . #| ,`@# |# |# ; nested block comments
        '#(a 1.0 2/3) '#2(d) #vu8(1 2 3)
         #4vu8(9) '#vfx(-1 0 2) '#3vfx(4))              (#(a 1.0 2/3) #(d d) #vu8(1 2 3) #vu8(9 9 9 9) #vfx(-1 0 2) #vfx(4 4 4))
@@ -37,7 +46,7 @@
         '${echo hi})        #| shell backquote |#      ((shell-expr (display "hello"))
                                                         (sh-run/string-rtrim-newlines (shell "echo" "hi")))
 
-  (sh-eval-string "(list 'a 'b 'c)")                  (a b c)
+  (sh-eval-string "(list 'a 'b 'c)")                   (a b c)
 
   (try
     (sh-eval-string "(begin \"\\x0E;\"")

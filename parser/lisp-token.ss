@@ -23,6 +23,7 @@
 ;; Compared to Chez Scheme (read-token), recognizes the following extensions:
 ;;   #!parser_name  as (values parser_object 'parser)
 ;;   #!...          treated as line comment
+;;   #"..."         as (values parsed-bytevector 'atomic)
 ;;   $              as (values 'shell-expr      'quote) if followed by (
 ;;   ${             as (values 'shell-backquote 'quote)
 ;;   {              as (values #f 'lbrace)
@@ -104,7 +105,7 @@
 
 ;; minimal wrapper around Chez Scheme (read-token)
 ;;
-;; returns three values:
+;; returns two values:
 ;;   token value, as an annotation object
 ;;   token type
 (define (lex-lisp-chezscheme ctx flavor x y beg)
@@ -136,10 +137,9 @@
 ;; also supports string literals "..." containing hexadecimal escape sequences \x...;
 ;;   representing valid UTF-8b codepoints
 ;;
-;; returns three values:
-;;   token value: the unescaped string
+;; returns two values:
+;;   token value: the unescaped string, possibly wrapped in an annotation object
 ;;   token type: 'atomic
-;;   token source, as an annotation object
 (define (lex-string ctx flavor)
   (let ((csp (charspan))
         (x   (parsectx-pos-x ctx))
@@ -147,7 +147,7 @@
         (beg (parsectx-length ctx)))
     (assert* 'lex-string (eqv? #\" (parsectx-read-char ctx)))
     (let %again ()
-      (let ((ch (lex-string-chars ctx flavor)))
+      (let ((ch (lex-string-char ctx flavor)))
         (when (char? ch)
           (charspan-insert-right! csp ch))
         (when ch
@@ -162,11 +162,11 @@
 ;;
 ;; if it should be called again, returns #t or the converted character.
 ;; otherwise returns #f.
-(define (lex-string-chars ctx flavor)
+(define (lex-string-char ctx flavor)
   (let ((ch (parsectx-read-char ctx)))
     (case ch
       ((#\\)
-        (lex-string-chars-after-backslash ctx flavor))
+        (lex-string-char-after-backslash ctx flavor))
       ((#\")
         #f)
       (else
@@ -179,7 +179,7 @@
 ;; interpreting escape sequences, and return the corresponding character.
 ;;
 ;; returns #t or the converted character.
-(define (lex-string-chars-after-backslash ctx flavor)
+(define (lex-string-char-after-backslash ctx flavor)
   (let ((ch (parsectx-read-char ctx)))
     (case ch
       ((#\" #\\) ch)
@@ -191,7 +191,7 @@
       ((#\t) #\tab)
       ((#\v) #\vtab)
       ((#\x)
-        (lex-string-hex-sequence ctx flavor))
+        (lex-string-hex-sequence ctx flavor 'string))
       ((#\newline #\linefeed #\page #\return)
         (skip-intraline-whitespace ctx))
       ((#\tab #\vtab #\space)
@@ -203,7 +203,7 @@
           ((and (eq? flavor 'scheme) (char=? ch #\'))
             ch)
           ((and (eq? flavor 'scheme) (char<=? #\0 ch #\7))
-            (read-lisp-string-octal-sequence ch ctx flavor))
+            (read-lisp-string-octal-sequence ch ctx flavor 'string))
           (else
             (syntax-errorf ctx (caller-for flavor) "invalid string character ~s" ch)))))))
 
@@ -212,28 +212,35 @@
 ;; and return the corresponding character.
 ;;
 ;; either returns a character or raises an exception.
-(define (read-lisp-string-octal-sequence ch ctx flavor)
-  (let %next ((val (%octal-digit->fixnum ch ctx flavor))
+(define (read-lisp-string-octal-sequence ch ctx flavor bytestring?)
+  (let %next ((val (%octal-digit->fixnum ch ctx flavor bytestring?))
               (parsed 1))
     (if (fx=? parsed 3)
       (integer->char val)
-      (let ((n (%octal-digit->fixnum (parsectx-read-char ctx) ctx flavor)))
+      (let ((n (%octal-digit->fixnum (parsectx-read-char ctx) ctx flavor bytestring?)))
         (%next (fxior n (fxarithmetic-shift-left val 3)) (fx1+ parsed))))))
 
 
-(define (%octal-digit->fixnum ch ctx flavor)
+(define (%octal-digit->fixnum ch ctx flavor bytestring?)
   (unless (char? ch)
-    (syntax-errorf ctx (caller-for flavor) "unexpected end-of-file reading string hex escape"))
+    (syntax-errorf ctx (caller-for flavor)
+      (if (eq? bytestring? 'string)
+        "unexpected end-of-file reading string octal escape"
+        "unexpected end-of-file reading bytestring octal escape")))
   (if (char<=? #\0 ch #\7)
     (fx- (char->integer ch) 48)
-    (syntax-errorf ctx (caller-for flavor) "invalid character ~s in string octal escape" ch)))
+    (syntax-errorf ctx (caller-for flavor)
+      (if (eq? bytestring? 'string)
+        "invalid character ~s in string octal escape"
+        "invalid character ~s in bytestring octal escape")
+      ch)))
 
 
 ;; read an hexadecimal escape sequence after "\x" inside a string literal,
 ;; and return the corresponding character.
 ;;
 ;; either returns a character or raises an exception.
-(define (lex-string-hex-sequence ctx flavor)
+(define (lex-string-hex-sequence ctx flavor bytestring?)
   (let %next ((ret 0))
     (let* ((ch (parsectx-peek-char ctx))
            (n  (%hex-digit->fixnum ch)))
@@ -245,10 +252,124 @@
           (parsectx-read-char ctx)
           (integer->char* ret))
         ((eof-object? ch)
-          (syntax-errorf ctx (caller-for flavor) "unexpected end-of-file reading string hex escape"))
+          (syntax-errorf ctx (caller-for flavor)
+            (if (eq? bytestring? 'string)
+              "unexpected end-of-file reading string hex escape"
+              "unexpected end-of-file reading bytestring hex escape")))
         (else
-          (syntax-errorf ctx (caller-for flavor) "invalid character ~s in string hex escape" ch))))))
+          (syntax-errorf ctx (caller-for flavor)
+            (if (eq? bytestring? 'string)
+              "invalid character ~s in string hex escape"
+              "invalid character ~s in bytestring hex escape")
+            ch))))))
 
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; read a lisp bytevector literal starting with sharp and double quotes.
+;; supports:
+;;   hexadecimal escape sequences \x...; in the range 0-255
+;;   hexadecimal escape sequences \u...; representing valid UTF-8b codepoints
+;;
+;; returns two values:
+;;   token value: the unescaped bytevector, possibly wrapped in an annotation object
+;;   token type: 'atomic
+(define (lex-bytestring ctx flavor)
+  (unless (eq? 'scheme flavor)
+    (syntax-errorf ctx (caller-for flavor)
+      "directive #~a is not allowed in #!r6rs syntax, requires #!scheme syntax" #\"))
+  (let ((bsp (bytespan))
+        (x   (parsectx-pos-x ctx))
+        (y   (parsectx-pos-y ctx))
+        (beg (parsectx-length ctx)))
+    (assert* 'lex-bytestring (eqv? #\" (parsectx-read-char ctx)))
+    (let %again ()
+      (let ((ch (lex-bytestring-char ctx flavor)))
+        (when (char? ch)
+          (bytespan-insert-right/char! bsp ch))
+        (when ch
+          (%again))))
+    (%assert-next-char-is-separator ctx flavor "bytestring")
+    (let ((bv (bytespan->bytevector*! bsp)))
+      (ast-wrap/2 bv 'atomic ctx x y beg))))
+
+
+;; read some characters inside a lisp bytevector literal,
+;; interpreting escape sequences, and returning the converted byte(s).
+;;
+;; if it should be called again, returns #t or the converted character.
+;; otherwise returns #f.
+(define (lex-bytestring-char ctx flavor)
+  (let ((ch (parsectx-read-char ctx)))
+    (case ch
+      ((#\\)
+        (lex-bytestring-char-after-backslash ctx flavor))
+      ((#\")
+        #f)
+      (else
+        (when (eof-object? ch)
+          (syntax-errorf ctx (caller-for flavor) "unexpected end-of-file reading bytestring"))
+        ch))))
+
+
+
+;; read some characters after #\\ inside a lisp bytestring literal,
+;; interpreting escape sequences, and return the corresponding character.
+;;
+;; returns #t or the converted character.
+(define (lex-bytestring-char-after-backslash ctx flavor)
+  (let ((ch (parsectx-read-char ctx)))
+    (case ch
+      ((#\" #\\) ch)
+      ((#\a) #\alarm)
+      ((#\b) #\backspace)
+      ((#\f) #\page)
+      ((#\n) #\newline)
+      ((#\r) #\return)
+      ((#\t) #\tab)
+      ((#\u)
+        (lex-string-hex-sequence ctx flavor 'bytestring))
+      ((#\v) #\vtab)
+      ((#\x)
+        (let ((ch (lex-string-hex-sequence ctx flavor 'bytestring)))
+          (lex-bytestring-char-as-byte ctx flavor ch 'hex)))
+      ((#\newline #\linefeed #\page #\return)
+        (skip-intraline-whitespace ctx))
+      ((#\tab #\vtab #\space)
+        (skip-intraline-whitespace-newline-intraline-whitespace ctx flavor))
+      (else
+        (cond
+          ((not (char? ch))
+            (syntax-errorf ctx (caller-for flavor) "unexpected end-of-file reading bytestring"))
+          ((and (eq? flavor 'scheme) (char=? ch #\'))
+            ch)
+          ((and (eq? flavor 'scheme) (char<=? #\0 ch #\7))
+            (let ((ch (read-lisp-string-octal-sequence ch ctx flavor 'bytestring)))
+              (lex-bytestring-char-as-byte ctx flavor ch 'octal)))
+          (else
+            (syntax-errorf ctx (caller-for flavor) "invalid bytestring character ~s" ch)))))))
+
+
+;; check that character ch is in the range #\x0 ... #\xff
+;; and convert it to a character that can be represented in UTF-8b as a single byte:
+;;   if (char<=? #\x0 ch #\x7f) return ch itself
+;;   otherwise return ch | #\xDC00 i.e. an unpaired low surrogate used by UTF-8 to represent a single byte in #x80 ... #xff
+(define (lex-bytestring-char-as-byte ctx flavor ch octal?)
+  (cond
+    ((not (and ch (char<=? #\x0 ch #\xff)))
+      (syntax-errorf ctx (caller-for flavor)
+        (if (eq? octal? 'octal)
+          "invalid character ~s in bytestring octal escape"
+          "invalid character ~s in bytestring hexadecimal escape")
+        ch))
+    ((char<? ch #\x80)
+      ch)
+    (else
+      ;; return unpaired surrogate half, caller will convert it to a single byte in #x80 ... #xff
+      (integer->char* (fxior #xdc00 (char->integer ch))))))
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; read intraline whitespace after a backslash, followed by a newline and possibly more intraline whitespace.
 ;;
@@ -290,10 +411,9 @@
 
 ;; read a lisp token starting with "#"
 ;;
-;; returns three values:
-;;   token value
+;; returns two values:
+;;   token value, possibly wrapped in an annotation object
 ;;   token type
-;;   token source, as an annotation object
 (define (lex-sharp ctx flavor)
   (assert* 'lex-sharp (eqv? #\# (parsectx-peek-char ctx)))
   (let ((ch  (parsectx-peek-char2 ctx))
@@ -330,6 +450,9 @@
             ;; (parsectx-read-directive) skipped a whole line.
             ;; read again by calling (lex-lisp)
             (lex-lisp ctx flavor))))
+      ((#\")
+        (parsectx-read-char ctx) ; skip #\#
+        (lex-bytestring ctx flavor))
       ((#\&)
         (parsectx-read-char ctx)
         (parsectx-read-char ctx)
@@ -441,10 +564,9 @@
 ;; read a lisp character literal starting with #\
 ;; also supports character literals #\x... representing valid UTF-8b codepoints
 ;;
-;; returns three values:
-;;   token value: the character value
+;; returns two values:
+;;   token value: the character value, possibly wrapped in an annotation object
 ;;   token type: 'atomic
-;;   token source: an annotation object
 (define (lex-character ctx flavor)
   (assert* 'lex-character (eqv? #\# (parsectx-read-char ctx)))
   (assert* 'lex-character (eqv? #\\ (parsectx-read-char ctx)))

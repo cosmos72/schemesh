@@ -18,13 +18,14 @@
     (only (chezscheme)                    append! box bytevector char-name format-condition? fx1+ fx1- fxvector fxvector-set!
                                           gensym include last-pair make-fxvector read-token reverse! top-level-value void)
     (only (scheme2k bootstrap)            assert* bwp-object catch try until while)
-    (scheme2k containers flvector)
+          (scheme2k containers flvector)
+    (only (scheme2k containers bytespan)  bytespan bytespan->bytevector*!)
     (only (scheme2k containers charspan)  charspan charspan-empty? charspan-insert-left!
                                           charspan-insert-left/string! charspan-insert-right! charspan->string*!)
     (only (scheme2k containers hashtable) hashtable)
     (only (scheme2k containers list)      for-list list-reverse*! map*)
     (only (scheme2k containers string)    string-index string-iterate)
-    (only (scheme2k containers utf8b)     integer->char*)
+    (only (scheme2k containers utf8b)     bytespan-insert-right/char! integer->char*)
           (scheme2k lineedit paren)
           (scheme2k lineedit parser)
           (schemesh parser ast))
