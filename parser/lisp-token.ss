@@ -359,9 +359,9 @@
     ((not (and ch (char<=? #\x0 ch #\xff)))
       (syntax-errorf ctx (caller-for flavor)
         (if (eq? octal? 'octal)
-          "invalid character ~s in bytestring octal escape"
-          "invalid character ~s in bytestring hexadecimal escape")
-        ch))
+          "bytestring octal escape \\~o is not in 0...255. Consider using UTF-8b hexadecimal escape \\uNNNNNN;"
+          "bytestring hexadecimal escape \\x~x; is not in 0...255. Consider using UTF-8b hexadecimal escape \\uNNNNNN;")
+        (char->integer ch)))
     ((char<? ch #\x80)
       ch)
     (else
