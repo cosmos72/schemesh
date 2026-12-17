@@ -270,6 +270,8 @@
   (string->paren
     "(foo \"a()\" \"b[]\" \"c{}\" [* |2| 3])")         ,@"#<paren _(\"\" \"\" \"\" [||])_>"
   (string->paren
+    "(foo #\"bar\")")                                  ,@"#<paren _(\"\")_>"
+  (string->paren
     "#\\newline #\\( #\\) #\\[ #\\] #\\{ #\\} #\\#")   ,@"#<paren __>"
   (string->paren "#| comment . , \\ |#")               ,@"#<paren _##_>"
   ;; [] are grouping tokens in shell syntax, and `` are not special in lisp syntax

@@ -267,7 +267,7 @@
       (vector-setter! vec i (car objs)))))
 
 
-;; consume text input port until one of the characters ( ) [ ] { } | " #| and return it as a char.
+;; consume text input port until one of the characters ( ) [ ] { } | " #\# #|\ and return it as a char.
 ;; also recognize and return parser directives #!... and return them as a symbol.
 ;; used to build paren objects
 (define (lex-paren-or-directive ctx)
@@ -297,9 +297,10 @@
   (let ((ch (parsectx-read-char ctx)))
     (case ch
       ((#\\) (parsectx-read-char ctx) #f) ; consume one char after #\
-      ((#\( #\[ #\{) ch) ; treat #( #[ #{ respectively as ( [ {
-      ((#\|) #\#)        ; found start of block comment #| thus return #
-      ((#\!)        (parsectx-read-directive ctx)) ; found parser directive
+      ((#\( #\[ #\{) ch)            ; treat #( #[ #{ respectively as ( [ {
+      ((#\")         ch)            ; found start of bytestring #"
+      ((#\|)         #\#)           ; found start of block comment #| thus return #\#
+      ((#\!)         (parsectx-read-directive ctx)) ; found parser directive
       (else #f))))
 
 
@@ -408,7 +409,7 @@
               (paren-inner-append! paren (make-paren/bad-close flavor token x y))))
 
           ((memv token '(#\" #\| #\#))
-             ; found quoted string, quoted symbol or block comment.
+             ; found quoted string, quoted bytestring, quoted symbol or block comment.
              ; create and fill nested paren object
              (paren-inner-append! paren
                (parse-lisp-paren-inner ctx flavor token)))
@@ -424,19 +425,24 @@
 
 
 (define (parse-lisp-paren-inner ctx flavor token)
-  (let ((paren (make-paren flavor token)))
+  (let ((paren (make-paren flavor token))
+        (next  (parsectx-peek-char ctx)))
     (let-values (((x y) (parsectx-previous-pos ctx 1)))
+      ;; (debugf ">parse-lisp-paren-inner token ~s, next ~s" token next)
       (paren-start-xy-set! paren
         (if (and (eqv? token #\#) (fx>? x 0)) (fx1- x) x)
         y))
     (paren-fill-end! ctx paren
       (cond
-        ((eqv? token #\")               ; parse "some string"
-           (and (skip-lisp-double-quotes ctx) #\"))
-        ((eqv? token #\|)               ; parse |identifier|
-           (and (parsectx-skip-until-char ctx #\| #t) #\|))
-        (else                           ; parse #| block comment |#
-           (and (skip-lisp-block-comment ctx flavor paren) #\#))))
+        ((eqv? token #\")
+          ;; parse "some string" or #"some bytestring"
+          (and (skip-lisp-double-quotes ctx) #\"))
+        ((eqv? token #\|)
+          ;; parse |identifier|
+          (and (parsectx-skip-until-char ctx #\| #t) #\|))
+        (else
+          ;; parse #| block comment |#
+          (and (skip-lisp-block-comment ctx flavor paren) #\#))))
     paren))
 
 
