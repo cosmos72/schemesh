@@ -26,8 +26,8 @@
                                            (fxarithmetic-shift-right fx>>))
     (rnrs mutable-pairs)
     (rnrs mutable-strings)
-    (only (chezscheme)                     bytevector foreign-procedure format fx1+ fx1- include string-truncate!
-                                           time? time-second time-nanosecond void)
+    (only (chezscheme)                     $primitive bytevector foreign-procedure format fx1+ fx1- include
+                                           string-truncate! time? time-second time-nanosecond void)
     (only (scheme2k bootstrap)             assert* fx<=?* raise-assertf)
     (only (scheme2k containers bytevector) subbytevector-fill!)
           (scheme2k containers bytespan)
@@ -39,6 +39,20 @@
 ;;;;;;;;;;;;;;;;;     some additional char functions    ;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+
+;; INTENTIONALLY create a string containing Unicode codepoints in the surrogate range 0xDC80..0xDCFF,
+;; which cannot be created with (integer->char).
+;;
+;; They are used by UTF-8b encoding to represent bytes in the range 0x80 .. 0xFF
+;; that are not part of a valid UTF-8 sequence.
+(define (make-utf8b-surrogate-chars)
+  (let ((n 128))
+    (do ((i 0 (fx1+ i)) (str (make-string n)))
+        ((fx>=? i n) str)
+      ;; in compiled code, (#3%integer->char) does not raise exception for invalid codepoints
+      (string-set! str i (($primitive 3 integer->char) (fxior i #xDC80))))))
+
+
 ;; similar to (integer->char) but it INTENTIONALLY allows codepoints
 ;; in the range #xDC80..#xDCFF that are used by UTF-8b encoding
 ;; to represent raw bytes #x80..#xFF converted to Unicode codepoints
@@ -47,9 +61,10 @@
 ;;   https://peps.python.org/pep-0383
 ;;   https://web.archive.org/web/20090830064219/http://mail.nl.linux.org/linux-utf8/2000-07/msg00040.html
 (define integer->char*
-  (let ((surrogate-chars ((foreign-procedure "c_string_fill_utf8b_surrogate_chars" (ptr) ptr) (make-string #x80))))
+  (let ((surrogate-chars (make-utf8b-surrogate-chars)))
     (lambda (codepoint)
-      (if (fx<=? #xDC80 codepoint #xDCFF)
+      (if (and (fixnum? codepoint) (fx<=? #xDC80 codepoint #xDCFF))
+        ;; avoid calling (#3%integer->char) at runtime: it may be inlined in interpreted code and raise exception
         (string-ref surrogate-chars (fxand #x7F codepoint))
         (integer->char codepoint))))) ; may raise exception
 
