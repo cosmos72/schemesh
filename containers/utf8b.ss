@@ -104,7 +104,8 @@
 
 
 (define (char-quote? ch)
-  (or (char<? ch #\space)
+  (or (char<? ch #\space)      ;; unprintable characters
+      (char<=? #\x7F ch #\x9F) ;; unprintable characters
       (char<=? surrogate-lo ch surrogate-hi)))
 
 
