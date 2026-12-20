@@ -27,7 +27,7 @@
     (rnrs mutable-pairs)
     (rnrs mutable-strings)
     (only (chezscheme)                     $primitive bytevector foreign-procedure format fx1+ fx1- include
-                                           string-truncate! time? time-second time-nanosecond void)
+                                           string->immutable-string string-truncate! time? time-second time-nanosecond void)
     (only (scheme2k bootstrap)             assert* fx<=?* raise-assertf)
     (only (scheme2k containers bytevector) subbytevector-fill!)
           (scheme2k containers bytespan)
@@ -45,12 +45,16 @@
 ;;
 ;; They are used by UTF-8b encoding to represent bytes in the range 0x80 .. 0xFF
 ;; that are not part of a valid UTF-8 sequence.
-(define (make-utf8b-surrogate-chars)
-  (let ((n 128))
-    (do ((i 0 (fx1+ i)) (str (make-string n)))
-        ((fx>=? i n) str)
-      ;; in compiled code, (#3%integer->char) does not raise exception for invalid codepoints
-      (string-set! str i (($primitive 3 integer->char) (fxior i #xDC80))))))
+(define-syntax make-utf8b-surrogate-chars
+  (let* ((n 128)
+         (str (do ((i 0 (fx1+ i)) (str (make-string n)))
+                  ((fx>=? i n) (string->immutable-string str))
+                ;; in compiled code, (#3%integer->char) does not raise exception for invalid codepoints
+                (string-set! str i (($primitive 3 integer->char) (fxior i #xDC80))))))
+    (lambda (stx)
+      (syntax-case stx ()
+        ((k)
+          (datum->syntax #'k str))))))
 
 
 ;; similar to (integer->char) but it INTENTIONALLY allows codepoints
