@@ -453,10 +453,13 @@
     ((thread-or-id signal-name)
       (let ((thread-supported-signals '(sigint sigtstp sigcont)))
         (assert* 'thread-kill (memq signal-name thread-supported-signals)))
+      ;; store signal-name into xthread-signal, then send POSIX signal to thread,
+      ;; causing most blocking system calls to return early with EINTR
       (let* ((thread (datum->thread thread-or-id))
              (ret    (with-tc-mutex ($thread-kill thread signal-name))))
         (if (xthread? ret)
           (let ()
+            ;; in case thread is stopped, thus waiting on xthread-changed: notify it
             (import (only (chezscheme) condition-broadcast))
             (condition-broadcast (xthread-changed ret))
             (void))

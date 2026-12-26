@@ -182,7 +182,7 @@ static int c_signal_send_thread_self(int sig, int unset_sighandler) {
 
   /*
    * pthread_kill() guarantees that signal is sent to specified thread.
-   * kill(getpid(), sig) would send signal to *a* thread.
+   * kill(getpid(), sig) would send signal to *some* thread.
    */
   if ((err = pthread_kill(pthread_self(), sig)) < 0) {
     return c_errno();
